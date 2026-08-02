@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Code Circuits — Pennyroyal Labs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b120f;
+    --panel:#0f1913;
+    --panel2:#0c1510;
+    --raised:#132019;
+    --line:#213328;
+    --line-bright:#2c4536;
+    --text:#e7efe9;
+    --muted:#87a091;
+    --dim:#5b7267;
+    --accent:#7fe0a6;
+    --accent-dim:#4fae7c;
+    --amber:#d9a05b;
+    --danger:#e0716f;
+    --radius:10px;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --display:'Space Grotesk', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(127,224,166,0.07), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 10%, rgba(217,160,91,0.05), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    min-height:100vh;
+  }
+  ::selection{ background:rgba(127,224,166,0.25); }
+  :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+  .wrap{ max-width:1360px; margin:0 auto; padding:22px 22px 60px; }
+
+  header.top{
+    display:flex; align-items:baseline; justify-content:space-between;
+    gap:16px; flex-wrap:wrap; margin-bottom:18px;
+    border-bottom:1px solid var(--line); padding-bottom:16px;
+  }
+  .brand{ display:flex; align-items:baseline; gap:12px; }
+  .brand .mark{
+    font-family:var(--display); font-weight:700; font-size:22px; letter-spacing:0.02em;
+    color:var(--accent);
+  }
+  .brand .mark .stem{ color:var(--dim); font-weight:500; }
+  .brand .sub{ color:var(--muted); font-size:12.5px; letter-spacing:0.04em; }
+  .streak{ color:var(--muted); font-size:12px; }
+  .streak b{ color:var(--amber); font-weight:600; }
+
+  nav.levels{
+    display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px;
+  }
+  .level-pill{
+    font-family:var(--mono); font-size:12px; padding:7px 12px;
+    background:var(--panel); border:1px solid var(--line); border-radius:999px;
+    color:var(--dim); cursor:pointer; display:flex; align-items:center; gap:6px;
+    transition:border-color .15s, color .15s, background .15s;
+  }
+  .level-pill:hover:not(.locked){ border-color:var(--line-bright); color:var(--muted); }
+  .level-pill.active{ border-color:var(--accent); color:var(--accent); background:rgba(127,224,166,0.06); }
+  .level-pill.done{ color:var(--accent); }
+  .level-pill.done::after{ content:"✓"; color:var(--accent); }
+  .level-pill.locked{ cursor:not-allowed; opacity:0.4; }
+
+  .layout{
+    display:grid; grid-template-columns:1.05fr 1fr; gap:18px;
+  }
+  @media (max-width:980px){ .layout{ grid-template-columns:1fr; } }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px; margin-bottom:18px;
+  }
+  .panel h2{
+    font-family:var(--display); font-size:15px; margin:0 0 4px; color:var(--text);
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel h2 .idx{ color:var(--dim); font-weight:500; font-size:13px; }
+  .instructions{ color:var(--muted); font-size:13px; line-height:1.6; margin:10px 0 0; }
+  .hint-toggle{
+    background:none; border:1px solid var(--line); color:var(--dim); border-radius:6px;
+    font-family:var(--mono); font-size:11px; padding:4px 9px; cursor:pointer; margin-top:12px;
+  }
+  .hint-toggle:hover{ color:var(--amber); border-color:var(--amber); }
+  .hint-box{
+    display:none; margin-top:10px; padding:10px 12px; border-left:2px solid var(--amber);
+    background:rgba(217,160,91,0.06); color:#e6c99a; font-size:12.5px; line-height:1.5; border-radius:0 6px 6px 0;
+  }
+  .hint-box.show{ display:block; }
+
+  .editor-wrap{ position:relative; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--panel2); }
+  .editor-inner{ display:flex; }
+  .gutter{
+    font-family:var(--mono); font-size:13px; line-height:20px; color:var(--dim);
+    padding:12px 8px 12px 0; text-align:right; user-select:none; background:var(--panel2);
+    border-right:1px solid var(--line); min-width:34px; white-space:pre;
+  }
+  textarea#code{
+    flex:1; resize:vertical; min-height:260px; background:var(--panel2); color:var(--text);
+    border:none; padding:12px; font-family:var(--mono); font-size:13px; line-height:20px;
+    outline:none; tab-size:2;
+  }
+  .editor-actions{ display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  button{ font-family:var(--mono); cursor:pointer; border-radius:7px; }
+  .btn{
+    background:var(--raised); color:var(--text); border:1px solid var(--line);
+    padding:9px 16px; font-size:13px; transition:border-color .15s, color .15s;
+  }
+  .btn:hover{ border-color:var(--line-bright); }
+  .btn.primary{ background:var(--accent); color:#06120c; border-color:var(--accent); font-weight:600; }
+  .btn.primary:hover{ background:var(--accent-dim); }
+  .btn.next{ background:var(--amber); color:#1c1207; border-color:var(--amber); font-weight:600; }
+  .btn.stop{ color:var(--danger); border-color:#3a2422; }
+  .btn.stop:not(:disabled):hover{ background:rgba(224,113,111,0.12); border-color:var(--danger); }
+  .btn:disabled{ opacity:0.35; cursor:not-allowed; }
+
+  .board-panel{ display:flex; flex-direction:column; }
+  .board-holder{
+    background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+    display:flex; align-items:center; justify-content:center; padding:16px; min-height:220px;
+  }
+  .board-holder svg{ max-width:100%; height:auto; }
+
+  .console{
+    margin-top:14px; background:#08100c; border:1px solid var(--line); border-radius:8px;
+    height:150px; overflow-y:auto; padding:10px 12px; font-size:12.5px; line-height:1.6;
+  }
+  .console .line{ color:var(--muted); white-space:pre-wrap; }
+  .console .line.err{ color:var(--danger); }
+  .console .line.win{ color:var(--accent); font-weight:600; }
+  .console .line.sys{ color:var(--dim); font-style:italic; }
+
+  .result-banner{
+    margin-top:12px; padding:10px 14px; border-radius:7px; font-size:13px; display:none; align-items:center; gap:8px;
+  }
+  .result-banner.show{ display:flex; }
+  .result-banner.ok{ background:rgba(127,224,166,0.1); border:1px solid var(--accent-dim); color:var(--accent); }
+  .result-banner.no{ background:rgba(224,113,111,0.08); border:1px solid var(--danger); color:#f0a3a1; }
+
+  .ref-panel h2{ margin-bottom:10px; }
+  table.ref{ width:100%; border-collapse:collapse; font-size:12px; }
+  table.ref td{ padding:6px 4px; border-top:1px solid var(--line); vertical-align:top; }
+  table.ref td.fn{ color:var(--accent); white-space:nowrap; padding-right:10px; }
+  table.ref td.desc{ color:var(--muted); }
+  table.ref tr:first-child td{ border-top:none; }
+
+  footer{ margin-top:24px; color:var(--dim); font-size:11.5px; text-align:center; }
+  footer a{ color:var(--dim); }
+
+  .reset-progress{ background:none; border:none; color:var(--dim); font-size:11px; text-decoration:underline; padding:0; }
+  .reset-progress:hover{ color:var(--danger); }
+
+  .bot-shape{ transition:transform 0.26s linear; }
+  .bot-shape.bump{ animation:bump 0.22s ease; }
+  @keyframes bump{ 0%{ filter:none; } 40%{ filter:drop-shadow(0 0 6px var(--danger)); } 100%{ filter:none; } }
+  .goal-ring{ animation:pulse 2.2s ease-in-out infinite; transform-origin:center; }
+  @keyframes pulse{ 0%,100%{ opacity:0.55; transform:scale(1); } 50%{ opacity:1; transform:scale(1.08); } }
+  .gem{ filter:drop-shadow(0 0 4px rgba(217,160,91,0.7)); transition:opacity .2s; }
+  @media (prefers-reduced-motion: reduce){
+    .bot-shape, .goal-ring, .gem{ animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark">Code<span class="stem">·</span>Circuits</span>
+      <span class="sub">PENNYROYAL LABS — PRACTICE CIRCUITS</span>
+    </div>
+    <div class="streak">Levels cleared: <b id="clearedCount">0</b> / <span id="totalCount">8</span></div>
+  </header>
+
+  <nav class="levels" id="levelNav"></nav>
+
+  <div class="layout">
+    <div class="col-left">
+      <div class="panel">
+        <h2><span class="idx" id="levelIdx">01</span> <span id="levelTitle">Loading…</span></h2>
+        <p class="instructions" id="levelInstructions"></p>
+        <button class="hint-toggle" id="hintToggle">Show hint</button>
+        <div class="hint-box" id="hintBox"></div>
+      </div>
+
+      <div class="panel">
+        <h2 style="margin-bottom:10px;">Your code</h2>
+        <div class="editor-wrap">
+          <div class="editor-inner">
+            <div class="gutter" id="gutter">1</div>
+            <textarea id="code" spellcheck="false"></textarea>
+          </div>
+        </div>
+        <div class="editor-actions">
+          <button class="btn primary" id="runBtn">▶ Run</button>
+          <button class="btn stop" id="stopBtn" disabled>■ Stop</button>
+          <button class="btn" id="resetBtn">↺ Reset code</button>
+          <button class="btn next" id="nextBtn" disabled>Next level →</button>
+        </div>
+        <div class="result-banner" id="resultBanner"></div>
+      </div>
+    </div>
+
+    <div class="col-right">
+      <div class="panel board-panel">
+        <h2 style="margin-bottom:10px;">Grid</h2>
+        <div class="board-holder" id="boardHolder"></div>
+        <div class="console" id="console"></div>
+      </div>
+
+      <div class="panel ref-panel">
+        <h2>Reference</h2>
+        <table class="ref">
+          <tr><td class="fn">moveForward()</td><td class="desc">Move one cell in the direction you're facing.</td></tr>
+          <tr><td class="fn">turnLeft() / turnRight()</td><td class="desc">Rotate 90° without moving.</td></tr>
+          <tr><td class="fn">isBlocked()</td><td class="desc">Returns true if a wall is directly ahead.</td></tr>
+          <tr><td class="fn">atGoal()</td><td class="desc">Returns true if you're standing on the target.</td></tr>
+          <tr><td class="fn">collectGem()</td><td class="desc">Picks up a gem on your current cell. Returns true/false.</td></tr>
+          <tr><td class="fn">gemsLeft()</td><td class="desc">Number of uncollected gems remaining on the board.</td></tr>
+          <tr><td class="fn">distanceToGoal()</td><td class="desc">Manhattan distance from you to the target.</td></tr>
+          <tr><td class="fn">console.log(...)</td><td class="desc">Prints to the console panel below the grid.</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Single-file practice tool · runs entirely in this page, nothing leaves your browser · <button class="reset-progress" id="resetProgress">clear saved progress</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+
+  // ---------- direction math ----------
+  const DIRS = { N:{dx:0,dy:-1}, E:{dx:1,dy:0}, S:{dx:0,dy:1}, W:{dx:-1,dy:0} };
+  const LEFT_OF  = { N:'W', W:'S', S:'E', E:'N' };
+  const RIGHT_OF = { N:'E', E:'S', S:'W', W:'N' };
+  const ANGLE = { N:0, E:90, S:180, W:270 };
+
+  function key(x,y){ return x+','+y; }
+
+  function complementWalls(w,h,freeCells){
+    const free = new Set(freeCells.map(c=>key(c[0],c[1])));
+    const walls = [];
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      if(!free.has(key(x,y))) walls.push([x,y]);
+    }
+    return walls;
+  }
+
+  // ---------- levels ----------
+  const L2_PATH = [[0,0],[1,0],[2,0],[2,1],[2,2],[2,3]];
+  const L4_PATH = [[0,1],[1,1],[2,1],[2,2],[3,2],[4,2]];
+  const L7_PATH = [[0,1],[1,1],[2,1],[3,1],[4,1],[2,0]];
+  const L8_PATH = [[0,0],[1,0],[2,0],[3,0],[3,1],[3,2],[2,2],[1,2],[0,2],[0,3],[0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4]];
+
+  const LEVELS = [
+    {
+      id:1, title:"First Signal", w:6, h:1,
+      start:{x:0,y:0,dir:'E'}, goal:{x:5,y:0}, walls:[], gems:[],
+      instructions:"Move the bot to the glowing target. moveForward() advances one cell in the direction it's facing.",
+      hint:"You need exactly 5 calls to moveForward().",
+      starter:"// Reach the target — call moveForward() enough times\nmoveForward();\n"
+    },
+    {
+      id:2, title:"Turning Point", w:4, h:4,
+      start:{x:0,y:0,dir:'E'}, goal:{x:2,y:3}, walls:complementWalls(4,4,L2_PATH), gems:[],
+      instructions:"The corridor bends. Use turnLeft() or turnRight() to rotate 90° without moving, then keep going.",
+      hint:"Move east twice, turn to face south, then move forward three times.",
+      starter:"moveForward();\nmoveForward();\n// now turn to face the corridor going down\n"
+    },
+    {
+      id:3, title:"Loop the Loop", w:12, h:1,
+      start:{x:0,y:0,dir:'E'}, goal:{x:11,y:0}, walls:[], gems:[],
+      instructions:"A long straight run. Writing moveForward() eleven times works, but a for-loop is shorter — and it's how real programs handle repetition.",
+      hint:"for (let i = 0; i < 11; i++) { moveForward(); }",
+      starter:"// Try a loop instead of repeating moveForward() by hand\nfor (let i = 0; i < 11; i++) {\n  moveForward();\n}\n"
+    },
+    {
+      id:4, title:"Sensing Walls", w:5, h:3,
+      start:{x:0,y:1,dir:'E'}, goal:{x:4,y:2}, walls:complementWalls(5,3,L4_PATH), gems:[],
+      instructions:"There's a dead end ahead. Use isBlocked() to check before you commit to a move, and an if/else to react.",
+      hint:"Move forward twice, then: if (isBlocked()) { turnRight(); moveForward(); turnLeft(); } — then finish the run east.",
+      starter:"moveForward();\nmoveForward();\nif (isBlocked()) {\n  // detour around the wall\n}\n"
+    },
+    {
+      id:5, title:"While Wandering", w:9, h:1,
+      start:{x:0,y:0,dir:'E'}, goal:{x:8,y:0}, walls:[], gems:[],
+      instructions:"This corridor's length isn't given. Write a while loop that keeps moving until atGoal() is true — no counting required.",
+      hint:"while (!atGoal()) { moveForward(); }",
+      starter:"while (!atGoal()) {\n  moveForward();\n}\n"
+    },
+    {
+      id:6, title:"Gem Hunt", w:5, h:3,
+      start:{x:0,y:1,dir:'E'}, goal:{x:4,y:1}, walls:[],
+      gems:[[1,0],[3,0],[1,2],[3,2],[2,1]],
+      instructions:"Open room, five gems, one target. Visit every gem and call collectGem() on it before heading to the goal. Check gemsLeft() if you want to confirm you got them all.",
+      hint:"Route: up-left gem, across to up-right gem, down through the middle gem, down-left gem, down-right gem, then east to the target. Call collectGem() every time you land on one.",
+      starter:"// Plan a route that visits all 5 gems, calling collectGem() on each,\n// then reach the target.\n"
+    },
+    {
+      id:7, title:"Write Your Own Move", w:5, h:3,
+      start:{x:0,y:1,dir:'E'}, goal:{x:4,y:1}, walls:complementWalls(5,3,L7_PATH),
+      gems:[[2,0]],
+      instructions:"A gem sits in a dead-end pocket off the main corridor. Write your own function, turnAround(), that does two left turns — then reuse it after grabbing the gem.",
+      hint:"function turnAround() { turnLeft(); turnLeft(); }  Detour: move to (2,1), turn to face the pocket, move up, collectGem(), turnAround(), move back down, turn to face east again, continue.",
+      starter:"function turnAround() {\n  turnLeft();\n  turnLeft();\n}\n\nmoveForward();\nmoveForward();\n// turn toward the gem, grab it, then turnAround() to come back\n"
+    },
+    {
+      id:8, title:"The Final Circuit", w:7, h:5,
+      start:{x:0,y:0,dir:'E'}, goal:{x:6,y:4}, walls:complementWalls(7,5,L8_PATH),
+      gems:[[2,0],[3,2],[1,4]],
+      instructions:"The full board. Combine anything from the previous levels — sequencing, loops, isBlocked(), collectGem(), your own functions — to trace the whole circuit to the target.",
+      hint:"The path runs: east 3, south 2, west 3, south 2, east 6. Gems sit right on that path, so a plain sequence of moves and turns (with collectGem() sprinkled in) will clear it.",
+      starter:"// Trace the full circuit to the target.\n// Feel free to write this as a straight sequence, or generalize it — your call.\n"
+    }
+  ];
+
+  const MAX_ACTIONS = 400;
+  const STEP_MS = 260;
+  const CELL = 64;
+  const PAD = 30;
+  const HANG_TIMEOUT_MS = 8000;
+
+  // ---------- state ----------
+  let currentIdx = 0;
+  let completed = new Set();
+  let animTimer = null;
+  let lastRun = null;      // { history, finalState }
+  let worker = null;
+  let hangTimer = null;
+  let workerUsable = true; // flips to false if Workers turn out to be blocked in this environment
+
+  // ---------- worker (runs user code off the main thread so it can be force-stopped) ----------
+  const WORKER_SRC = `
+    self.onmessage = function(e){
+      const { level, code } = e.data;
+      const DIRS = { N:{dx:0,dy:-1}, E:{dx:1,dy:0}, S:{dx:0,dy:1}, W:{dx:-1,dy:0} };
+      const LEFT_OF  = { N:'W', W:'S', S:'E', E:'N' };
+      const RIGHT_OF = { N:'E', E:'S', S:'W', W:'N' };
+      const MAX_ACTIONS = ${MAX_ACTIONS};
+      function key(x,y){ return x+','+y; }
+
+      const wallSet = new Set(level.walls.map(w=>key(w[0],w[1])));
+      const gemSet = new Set(level.gems.map(g=>key(g[0],g[1])));
+      let x = level.start.x, y = level.start.y, dir = level.start.dir;
+      let actions = 0;
+      const history = [{x,y,dir,gems:[...gemSet],event:null}];
+      const outputs = [];
+
+      function inBounds(px,py){ return px>=0 && px<level.w && py>=0 && py<level.h; }
+      function isWallAt(px,py){ return !inBounds(px,py) || wallSet.has(key(px,py)); }
+      function ahead(){ const d = DIRS[dir]; return {x:x+d.dx, y:y+d.dy}; }
+      function tick(){ actions++; if(actions > MAX_ACTIONS) throw new Error('Too many actions — check for an infinite loop.'); }
+
+      function moveForward(){
+        tick();
+        const nx = ahead();
+        if(isWallAt(nx.x,nx.y)){ history.push({x,y,dir,gems:[...gemSet],event:'bump'}); return false; }
+        x = nx.x; y = nx.y;
+        history.push({x,y,dir,gems:[...gemSet],event:'move'});
+        return true;
+      }
+      function turnLeft(){ tick(); dir = LEFT_OF[dir]; history.push({x,y,dir,gems:[...gemSet],event:'turn'}); }
+      function turnRight(){ tick(); dir = RIGHT_OF[dir]; history.push({x,y,dir,gems:[...gemSet],event:'turn'}); }
+      function isBlocked(){ tick(); const a = ahead(); return isWallAt(a.x,a.y); }
+      function atGoal(){ tick(); return x === level.goal.x && y === level.goal.y; }
+      function collectGem(){
+        tick();
+        const k = key(x,y);
+        if(gemSet.has(k)){ gemSet.delete(k); history.push({x,y,dir,gems:[...gemSet],event:'gem'}); return true; }
+        return false;
+      }
+      function gemsLeft(){ tick(); return gemSet.size; }
+      function distanceToGoal(){ tick(); return Math.abs(x-level.goal.x) + Math.abs(y-level.goal.y); }
+
+      const origLog = console.log;
+      console.log = function(){
+        const args = Array.prototype.slice.call(arguments);
+        outputs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+      };
+
+      let errorMsg = null;
+      try{
+        const fn = new Function('moveForward','turnLeft','turnRight','isBlocked','atGoal','collectGem','gemsLeft','distanceToGoal', code);
+        fn(moveForward, turnLeft, turnRight, isBlocked, atGoal, collectGem, gemsLeft, distanceToGoal);
+      }catch(err){
+        errorMsg = err.message;
+      }
+      console.log = origLog;
+
+      self.postMessage({ history, outputs, error: errorMsg, finalState: { x, y, dir, gemsRemaining: gemSet.size } });
+    };
+  `;
+  let workerURL = null;
+  try{ workerURL = URL.createObjectURL(new Blob([WORKER_SRC], {type:'application/javascript'})); }
+  catch(e){ workerUsable = false; }
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- persistence ----------
+  async function loadProgress(){
+    try{
+      if(window.storage){
+        const r = await window.storage.get('progress');
+        if(r && r.value){
+          const data = JSON.parse(r.value);
+          if(Array.isArray(data.completed)) completed = new Set(data.completed);
+        }
+      }
+    }catch(e){ /* no saved progress yet */ }
+    renderLevelNav();
+    updateStreak();
+  }
+  async function saveProgress(){
+    try{
+      if(window.storage){
+        await window.storage.set('progress', JSON.stringify({completed:[...completed]}));
+      }
+    }catch(e){ /* storage unavailable, continue without persistence */ }
+  }
+
+  // ---------- sync fallback engine (only used if Workers are unavailable) ----------
+  function runSync(level, code){
+    const wallSet = new Set(level.walls.map(w=>key(w[0],w[1])));
+    const gemSet = new Set(level.gems.map(g=>key(g[0],g[1])));
+    let x = level.start.x, y = level.start.y, dir = level.start.dir;
+    let actions = 0;
+    const history = [{x,y,dir,gems:[...gemSet],event:null}];
+    const outputs = [];
+
+    function inBounds(px,py){ return px>=0 && px<level.w && py>=0 && py<level.h; }
+    function isWallAt(px,py){ return !inBounds(px,py) || wallSet.has(key(px,py)); }
+    function ahead(){ const d = DIRS[dir]; return {x:x+d.dx, y:y+d.dy}; }
+    function tick(){ actions++; if(actions > MAX_ACTIONS) throw new Error('Too many actions — check for an infinite loop.'); }
+
+    function moveForward(){
+      tick();
+      const nx = ahead();
+      if(isWallAt(nx.x,nx.y)){ history.push({x,y,dir,gems:[...gemSet],event:'bump'}); return false; }
+      x = nx.x; y = nx.y;
+      history.push({x,y,dir,gems:[...gemSet],event:'move'});
+      return true;
+    }
+    function turnLeft(){ tick(); dir = LEFT_OF[dir]; history.push({x,y,dir,gems:[...gemSet],event:'turn'}); }
+    function turnRight(){ tick(); dir = RIGHT_OF[dir]; history.push({x,y,dir,gems:[...gemSet],event:'turn'}); }
+    function isBlocked(){ tick(); const a = ahead(); return isWallAt(a.x,a.y); }
+    function atGoal(){ tick(); return x === level.goal.x && y === level.goal.y; }
+    function collectGem(){
+      tick();
+      const k = key(x,y);
+      if(gemSet.has(k)){ gemSet.delete(k); history.push({x,y,dir,gems:[...gemSet],event:'gem'}); return true; }
+      return false;
+    }
+    function gemsLeft(){ tick(); return gemSet.size; }
+    function distanceToGoal(){ tick(); return Math.abs(x-level.goal.x) + Math.abs(y-level.goal.y); }
+
+    const origLog = console.log;
+    console.log = (...args)=>{
+      outputs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+      origLog.apply(console, args);
+    };
+    let errorMsg = null;
+    try{
+      const fn = new Function('moveForward','turnLeft','turnRight','isBlocked','atGoal','collectGem','gemsLeft','distanceToGoal', code);
+      fn(moveForward, turnLeft, turnRight, isBlocked, atGoal, collectGem, gemsLeft, distanceToGoal);
+    }catch(err){
+      errorMsg = err.message;
+    }finally{
+      console.log = origLog;
+    }
+    return { history, outputs, error: errorMsg, finalState:{x,y,dir,gemsRemaining:gemSet.size} };
+  }
+
+  // ---------- svg board ----------
+  function buildBoard(level){
+    const w = level.w, h = level.h;
+    const svgW = w*CELL + PAD*2, svgH = h*CELL + PAD*2;
+    const wallSet = new Set(level.walls.map(w2=>key(w2[0],w2[1])));
+    const cx = (gx)=> PAD + gx*CELL + CELL/2;
+    const cy = (gy)=> PAD + gy*CELL + CELL/2;
+
+    let svg = `<svg viewBox="0 0 ${svgW} ${svgH}" width="${Math.min(svgW,760)}" xmlns="http://www.w3.org/2000/svg">`;
+    svg += `<defs>
+      <pattern id="hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+        <line x1="0" y1="0" x2="0" y2="7" stroke="#1a2a20" stroke-width="2"/>
+      </pattern>
+      <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="3" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>`;
+
+    // cells
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        const isWall = wallSet.has(key(x,y));
+        const px = PAD+x*CELL, py = PAD+y*CELL;
+        if(isWall){
+          svg += `<rect x="${px+2}" y="${py+2}" width="${CELL-4}" height="${CELL-4}" rx="4" fill="url(#hatch)" stroke="#1c2c22" stroke-width="1"/>`;
+        }else{
+          svg += `<rect x="${px+2}" y="${py+2}" width="${CELL-4}" height="${CELL-4}" rx="6" fill="#0f1913" stroke="#213328" stroke-width="1"/>`;
+        }
+      }
+    }
+    // circuit traces between adjacent open cells
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        if(wallSet.has(key(x,y))) continue;
+        if(x+1<w && !wallSet.has(key(x+1,y))){
+          svg += `<line x1="${cx(x)}" y1="${cy(y)}" x2="${cx(x+1)}" y2="${cy(y)}" stroke="#2c4536" stroke-width="2"/>`;
+        }
+        if(y+1<h && !wallSet.has(key(x,y+1))){
+          svg += `<line x1="${cx(x)}" y1="${cy(y)}" x2="${cx(x)}" y2="${cy(y+1)}" stroke="#2c4536" stroke-width="2"/>`;
+        }
+      }
+    }
+    // node dots on open cells
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      if(!wallSet.has(key(x,y))) svg += `<circle cx="${cx(x)}" cy="${cy(y)}" r="2.4" fill="#3a5a45"/>`;
+    }
+
+    // goal
+    svg += `<g class="goal-ring" transform="translate(${cx(level.goal.x)},${cy(level.goal.y)})">
+      <circle r="16" fill="none" stroke="#7fe0a6" stroke-width="2.5"/>
+      <circle r="4" fill="#7fe0a6"/>
+    </g>`;
+
+    // gems
+    level.gems.forEach(g=>{
+      svg += `<g class="gem" id="gem-${g[0]}-${g[1]}" transform="translate(${cx(g[0])},${cy(g[1])})">
+        <circle r="9" fill="#d9a05b" filter="url(#softGlow)"/>
+        <circle r="9" fill="none" stroke="#3a2a12" stroke-width="1"/>
+      </g>`;
+    });
+
+    // bot
+    svg += `<g class="bot-shape" id="bot" transform="translate(${cx(level.start.x)},${cy(level.start.y)}) rotate(${ANGLE[level.start.dir]})">
+      <polygon points="0,-15 13,13 -13,13" fill="#7fe0a6" filter="url(#softGlow)"/>
+      <polygon points="0,-15 13,13 -13,13" fill="none" stroke="#0c1710" stroke-width="1.5"/>
+    </g>`;
+
+    svg += `</svg>`;
+    return svg;
+  }
+
+  function placeBot(level, snap){
+    const bot = document.getElementById('bot');
+    if(!bot) return;
+    const px = PAD + snap.x*CELL + CELL/2;
+    const py = PAD + snap.y*CELL + CELL/2;
+    bot.setAttribute('transform', `translate(${px},${py}) rotate(${ANGLE[snap.dir]})`);
+  }
+  function syncGems(level, snap){
+    level.gems.forEach(g=>{
+      const el = document.getElementById(`gem-${g[0]}-${g[1]}`);
+      if(!el) return;
+      const present = snap.gems.includes(key(g[0],g[1]));
+      el.style.opacity = present ? '1' : '0';
+    });
+  }
+
+  // ---------- console ----------
+  function logLine(text, cls){
+    const c = $('console');
+    const div = document.createElement('div');
+    div.className = 'line' + (cls ? ' '+cls : '');
+    div.textContent = text;
+    c.appendChild(div);
+    c.scrollTop = c.scrollHeight;
+  }
+  function clearConsole(){ $('console').innerHTML = ''; }
+
+  // ---------- level lifecycle ----------
+  function renderLevelNav(){
+    const nav = $('levelNav');
+    nav.innerHTML = '';
+    LEVELS.forEach((lvl, i)=>{
+      const unlocked = i === 0 || completed.has(LEVELS[i-1].id);
+      const pill = document.createElement('button');
+      pill.className = 'level-pill' + (i===currentIdx ? ' active' : '') + (completed.has(lvl.id) ? ' done' : '') + (!unlocked ? ' locked' : '');
+      pill.textContent = `${String(i+1).padStart(2,'0')} ${lvl.title}`;
+      pill.disabled = !unlocked;
+      pill.addEventListener('click', ()=>{ if(unlocked) loadLevel(i); });
+      nav.appendChild(pill);
+    });
+  }
+  function updateStreak(){
+    $('clearedCount').textContent = completed.size;
+    $('totalCount').textContent = LEVELS.length;
+  }
+
+  function loadLevel(i){
+    if(animTimer){ clearInterval(animTimer); animTimer=null; }
+    if(hangTimer){ clearTimeout(hangTimer); hangTimer=null; }
+    if(worker){ worker.terminate(); worker=null; }
+    setRunning(false);
+    currentIdx = i;
+    const level = LEVELS[i];
+    $('levelIdx').textContent = String(i+1).padStart(2,'0');
+    $('levelTitle').textContent = level.title;
+    $('levelInstructions').textContent = level.instructions;
+    $('hintBox').textContent = level.hint;
+    $('hintBox').classList.remove('show');
+    $('hintToggle').textContent = 'Show hint';
+    $('code').value = level.starter;
+    syncGutter();
+    $('boardHolder').innerHTML = buildBoard(level);
+    clearConsole();
+    logLine(`// level ${i+1}: ${level.title} — ready.`, 'sys');
+    $('resultBanner').className = 'result-banner';
+    $('resultBanner').textContent = '';
+    $('nextBtn').disabled = !completed.has(level.id) || i === LEVELS.length-1;
+    renderLevelNav();
+  }
+
+  function syncGutter(){
+    const lines = $('code').value.split('\n').length;
+    let out = '';
+    for(let n=1;n<=lines;n++) out += n + '\n';
+    $('gutter').textContent = out.trim();
+  }
+
+  // ---------- run / stop ----------
+  function setRunning(isRunning){
+    $('runBtn').disabled = isRunning;
+    $('stopBtn').disabled = !isRunning;
+  }
+
+  function startRun(){
+    if(animTimer){ clearInterval(animTimer); animTimer = null; }
+    if(worker){ worker.terminate(); worker = null; }
+    if(hangTimer){ clearTimeout(hangTimer); hangTimer = null; }
+
+    const level = LEVELS[currentIdx];
+    const code = $('code').value;
+    clearConsole();
+    logLine('// running…', 'sys');
+    $('resultBanner').className = 'result-banner';
+    setRunning(true);
+
+    if(!workerUsable || !workerURL){
+      // No off-thread execution available — run synchronously. A true infinite
+      // loop with no game-function calls in it can't be interrupted this way.
+      const result = runSync(level, code);
+      handleRunResult(level, result);
+      return;
+    }
+
+    try{
+      worker = new Worker(workerURL);
+    }catch(e){
+      workerUsable = false;
+      const result = runSync(level, code);
+      handleRunResult(level, result);
+      return;
+    }
+
+    worker.onmessage = (e)=>{
+      clearTimeout(hangTimer); hangTimer = null;
+      worker = null;
+      handleRunResult(level, e.data);
+    };
+    worker.onerror = ()=>{
+      // Worker creation/execution blocked in this environment — fall back to sync mode.
+      clearTimeout(hangTimer); hangTimer = null;
+      workerUsable = false;
+      if(worker){ worker.terminate(); worker = null; }
+      const result = runSync(level, code);
+      handleRunResult(level, result);
+    };
+
+    hangTimer = setTimeout(()=>{
+      if(worker){
+        worker.terminate(); worker = null;
+        setRunning(false);
+        logLine('■ auto-stopped after ' + (HANG_TIMEOUT_MS/1000) + 's — this looks like an infinite loop.', 'err');
+        $('resultBanner').className = 'result-banner no show';
+        $('resultBanner').textContent = '✗ Stopped automatically — check for a loop that never ends.';
+      }
+    }, HANG_TIMEOUT_MS);
+
+    worker.postMessage({ level, code });
+  }
+
+  function stopRun(){
+    if(hangTimer){ clearTimeout(hangTimer); hangTimer = null; }
+    if(worker){
+      worker.terminate();
+      worker = null;
+      setRunning(false);
+      logLine('■ stopped', 'sys');
+      $('resultBanner').className = 'result-banner';
+    }
+    if(animTimer){
+      clearInterval(animTimer); animTimer = null;
+    }
+  }
+
+  function handleRunResult(level, data){
+    data.outputs.forEach(l => logLine(l));
+    if(data.error){ logLine('✗ ' + data.error, 'err'); }
+    lastRun = { history: data.history, finalState: data.finalState };
+    animatePlayback(level, data.error);
+  }
+
+  function animatePlayback(level, runError){
+    const history = lastRun.history;
+    let idx = 0;
+    const bot = document.getElementById('bot');
+    animTimer = setInterval(()=>{
+      const snap = history[idx];
+      placeBot(level, snap);
+      syncGems(level, snap);
+      if(snap.event === 'bump' && bot){
+        bot.classList.remove('bump'); void bot.offsetWidth; bot.classList.add('bump');
+      }
+      idx++;
+      if(idx >= history.length){
+        clearInterval(animTimer); animTimer = null;
+        setRunning(false);
+        finishRun(level, runError);
+      }
+    }, STEP_MS);
+  }
+
+  function finishRun(level, runError){
+    const final = lastRun.finalState;
+    const reachedGoal = final.x === level.goal.x && final.y === level.goal.y;
+    const allGems = final.gemsRemaining === 0;
+    const success = !runError && reachedGoal && allGems;
+
+    const banner = $('resultBanner');
+    if(success){
+      banner.className = 'result-banner ok show';
+      banner.textContent = '✓ Circuit complete.';
+      logLine('✓ level complete', 'win');
+      if(!completed.has(level.id)){
+        completed.add(level.id);
+        saveProgress();
+      }
+      updateStreak();
+      renderLevelNav();
+      $('nextBtn').disabled = currentIdx === LEVELS.length-1;
+    }else{
+      banner.className = 'result-banner no show';
+      if(runError){
+        banner.textContent = '✗ Your code hit an error — see the console.';
+      }else if(!reachedGoal){
+        banner.textContent = '✗ Didn\'t reach the target yet.';
+      }else{
+        banner.textContent = `✗ Reached the target, but ${final.gemsRemaining} gem(s) left uncollected.`;
+      }
+    }
+  }
+
+  // ---------- wire up ----------
+  $('runBtn').addEventListener('click', startRun);
+  $('stopBtn').addEventListener('click', stopRun);
+  $('resetBtn').addEventListener('click', ()=>{ $('code').value = LEVELS[currentIdx].starter; syncGutter(); });
+  $('nextBtn').addEventListener('click', ()=>{ if(currentIdx < LEVELS.length-1) loadLevel(currentIdx+1); });
+  $('hintToggle').addEventListener('click', ()=>{
+    const box = $('hintBox');
+    box.classList.toggle('show');
+    $('hintToggle').textContent = box.classList.contains('show') ? 'Hide hint' : 'Show hint';
+  });
+  $('resetProgress').addEventListener('click', async ()=>{
+    completed = new Set();
+    try{ if(window.storage) await window.storage.delete('progress'); }catch(e){}
+    updateStreak();
+    renderLevelNav();
+    $('nextBtn').disabled = true;
+  });
+  $('code').addEventListener('input', syncGutter);
+  $('code').addEventListener('scroll', ()=>{ $('gutter').scrollTop = $('code').scrollTop; });
+  $('code').addEventListener('keydown', (e)=>{
+    if(e.key === 'Tab'){
+      e.preventDefault();
+      const el = e.target;
+      const s = el.selectionStart, en = el.selectionEnd;
+      el.value = el.value.slice(0,s) + '  ' + el.value.slice(en);
+      el.selectionStart = el.selectionEnd = s+2;
+      syncGutter();
+    }
+  });
+
+  loadProgress().then(()=>{
+    // resume at first not-yet-completed level, or last level if all done
+    let startIdx = 0;
+    for(let i=0;i<LEVELS.length;i++){
+      if(!completed.has(LEVELS[i].id)){ startIdx = i; break; }
+      startIdx = i;
+    }
+    loadLevel(startIdx);
+  });
+
+})();
+</script>
+</body>
+</html>
